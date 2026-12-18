@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  CalendarDays,
+  Columns3,
   ListChecks,
   ListTodo,
   Loader2,
@@ -21,6 +23,8 @@ import { Protected } from "@/components/protected";
 import { AppHeader } from "@/components/app-header";
 import { TaskItem } from "@/components/task-item";
 import { TaskDialog } from "@/components/task-dialog";
+import { CalendarView } from "@/components/calendar-view";
+import { KanbanBoard } from "@/components/kanban-board";
 import { ShareDialog } from "@/components/share-dialog";
 import { EditListDialog } from "@/components/edit-list-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -41,12 +45,13 @@ import {
   deleteList,
   deleteTask,
   fetchProfiles,
+  setTaskDone,
   subscribeList,
   subscribeTasks,
   updateTask,
 } from "@/lib/data";
 import { ACCENT_COLORS, cn, initials } from "@/lib/utils";
-import type { Task, TodoList, UserProfile } from "@/lib/types";
+import type { Task, TaskStatus, TodoList, UserProfile } from "@/lib/types";
 
 function accentHsl(value: string): string {
   return ACCENT_COLORS.find((c) => c.value === value)?.hsl ?? "262 83% 58%";
@@ -96,6 +101,7 @@ function ListView() {
 
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [newTaskDueDate, setNewTaskDueDate] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -179,13 +185,28 @@ function ListView() {
   }, [tasks]);
 
   async function handleToggle(task: Task) {
-    if (!list) return;
+    if (!list || !user) return;
     setActionError("");
     try {
-      await updateTask(list.id, task.id, { done: !task.done });
+      await setTaskDone(list.id, user.uid, task, !task.done);
     } catch (err) {
       console.error(err);
       setActionError("Could not update the task. Check your connection.");
+    }
+  }
+
+  async function handleMove(task: Task, status: TaskStatus) {
+    if (!list || !user) return;
+    setActionError("");
+    try {
+      if (status === "done" && !task.done) {
+        await setTaskDone(list.id, user.uid, task, true);
+      } else {
+        await updateTask(list.id, task.id, { status, done: status === "done" });
+      }
+    } catch (err) {
+      console.error(err);
+      setActionError("Could not move the task. Check your connection.");
     }
   }
 
@@ -217,13 +238,15 @@ function ListView() {
     }
   }
 
-  function openCreateTask() {
+  function openCreateTask(dueDate: string | null = null) {
     setEditingTask(null);
+    setNewTaskDueDate(dueDate);
     setTaskDialogOpen(true);
   }
 
   function openEditTask(task: Task) {
     setEditingTask(task);
+    setNewTaskDueDate(null);
     setTaskDialogOpen(true);
   }
 
@@ -389,16 +412,22 @@ function ListView() {
 
         <Tabs defaultValue="list">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <TabsList>
+            <TabsList className="h-auto flex-wrap justify-start sm:justify-center">
               <TabsTrigger value="list">
                 <ListChecks className="h-4 w-4" /> Tasks
+              </TabsTrigger>
+              <TabsTrigger value="board">
+                <Columns3 className="h-4 w-4" /> Board
+              </TabsTrigger>
+              <TabsTrigger value="calendar">
+                <CalendarDays className="h-4 w-4" /> Calendar
               </TabsTrigger>
               <TabsTrigger value="map">
                 <MapIcon className="h-4 w-4" /> Map
               </TabsTrigger>
             </TabsList>
             {canEdit && (
-              <Button onClick={openCreateTask} className="sm:w-auto">
+              <Button onClick={() => openCreateTask()} className="sm:w-auto">
                 <Plus className="h-4 w-4" /> Add task
               </Button>
             )}
@@ -426,7 +455,7 @@ function ListView() {
                     </p>
                   </div>
                   {canEdit && (
-                    <Button onClick={openCreateTask} className="mt-1">
+                    <Button onClick={() => openCreateTask()} className="mt-1">
                       <Plus className="h-4 w-4" /> Add task
                     </Button>
                   )}
@@ -499,6 +528,37 @@ function ListView() {
             )}
           </TabsContent>
 
+          <TabsContent value="board">
+            {tasks === null ? (
+              <div className="grid gap-4 md:grid-cols-3">
+                <Skeleton className="h-48 w-full rounded-xl" />
+                <Skeleton className="h-48 w-full rounded-xl" />
+                <Skeleton className="h-48 w-full rounded-xl" />
+              </div>
+            ) : (
+              <KanbanBoard
+                tasks={tasks}
+                canEdit={canEdit}
+                profiles={profiles}
+                onEdit={openEditTask}
+                onMove={handleMove}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="calendar">
+            {tasks === null ? (
+              <Skeleton className="h-[420px] w-full rounded-xl" />
+            ) : (
+              <CalendarView
+                tasks={tasks}
+                canEdit={canEdit}
+                onEdit={openEditTask}
+                onCreate={(date) => openCreateTask(date)}
+              />
+            )}
+          </TabsContent>
+
           <TabsContent value="map">
             <ListMap tasks={tasks ?? []} profiles={profiles} />
           </TabsContent>
@@ -508,10 +568,14 @@ function ListView() {
       {canEdit && (
         <TaskDialog
           open={taskDialogOpen}
-          onOpenChange={setTaskDialogOpen}
+          onOpenChange={(open) => {
+            setTaskDialogOpen(open);
+            if (!open) setNewTaskDueDate(null);
+          }}
           list={list}
           task={editingTask}
           profiles={profiles}
+          defaultDueDate={newTaskDueDate}
         />
       )}
       {canEdit && (

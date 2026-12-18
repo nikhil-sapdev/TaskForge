@@ -6,7 +6,10 @@ TaskForge — a feature-rich todo PWA with maps and multi-user task sharing.
 
 - Email/password signup and login (Firebase Auth), protected pages, user profile doc in Firestore
 - Lists and tasks: create, edit, complete, delete
-- Task fields: title, notes, due date, priority, tags, subtasks
+- Task fields: title, notes, due date, priority, tags, subtasks, repeat (daily, weekly, monthly)
+- Recurring tasks: marking a repeating task done adds the next one with the next due date
+- Calendar tab: month view of tasks by due date; tap a day to add a task
+- Board tab (kanban): To do / In progress / Done columns; drag a card or use the move menu
 - Optional location on a task (pick on map or use current location)
 - Map tab per list with pins and "Tasks near me" (distance sorted, Leaflet + OpenStreetMap)
 - Share a list by email as viewer or editor; assign tasks to members; owner role management
@@ -73,7 +76,7 @@ A custom domain with the site at the root does not need `NEXT_PUBLIC_BASE_PATH`.
 - `users/{userId}/listRefs/{listId}`: `listId`, `name`, `ownerId`, `role`, `accentColor`, `updatedAt`
   - Lookup collection so the home screen needs one query for owned and shared lists.
 - `lists/{listId}`: `name`, `ownerId`, `members { userId: "viewer" | "editor" }`, `accentColor`
-- `lists/{listId}/tasks/{taskId}`: `title`, `notes`, `dueDate` (YYYY-MM-DD or null), `priority`, `tags`, `subtasks [{ id, title, done }]`, `done`, `location { lat, lng } | null`, `assignedTo` (uid or null), `createdBy`
+- `lists/{listId}/tasks/{taskId}`: `title`, `notes`, `dueDate` (YYYY-MM-DD or null), `priority`, `tags`, `subtasks [{ id, title, done }]`, `done`, `status` (`todo` | `doing` | `done`), `recurrence` (`none` | `daily` | `weekly` | `monthly`), `location { lat, lng } | null`, `assignedTo` (uid or null), `createdBy`
 
 ## Security rules
 
@@ -90,7 +93,7 @@ See `firestore.rules`. In short:
 - Firestore Spark limits: 50K reads and 20K writes per day, 1 GiB stored.
 - The app uses listeners on the list doc, its tasks, and the user's listRefs only while a page is open.
 - Map tiles load directly from OpenStreetMap, not through Firestore.
-- Push notifications, recurring tasks, calendar/kanban, comments and activity log are "later" features and are not included.
+- Push notifications, comments and activity log are "later" features and are not included.
 
 ## Scripts
 

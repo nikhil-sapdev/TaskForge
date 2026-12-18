@@ -4,6 +4,10 @@ export type Role = "viewer" | "editor";
 
 export type Priority = "low" | "medium" | "high";
 
+export type TaskStatus = "todo" | "doing" | "done";
+
+export type Recurrence = "none" | "daily" | "weekly" | "monthly";
+
 export interface UserProfile {
   uid: string;
   name: string;
@@ -53,6 +57,8 @@ export interface Task {
   tags: string[];
   subtasks: Subtask[];
   done: boolean;
+  status: TaskStatus;
+  recurrence: Recurrence;
   location: TaskLocation | null;
   assignedTo: string | null;
   createdBy: string;
@@ -62,5 +68,14 @@ export interface Task {
 
 export type TaskInput = Pick<
   Task,
-  "title" | "notes" | "dueDate" | "priority" | "tags" | "subtasks" | "location" | "assignedTo"
+  | "title"
+  | "notes"
+  | "dueDate"
+  | "priority"
+  | "tags"
+  | "subtasks"
+  | "location"
+  | "assignedTo"
+  | "status"
+  | "recurrence"
 >;

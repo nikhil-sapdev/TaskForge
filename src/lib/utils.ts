@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { Recurrence } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -69,3 +70,72 @@ export const PRIORITIES = [
 ] as const;
 
 export type Priority = (typeof PRIORITIES)[number]["value"];
+
+export const RECURRENCES = [
+  { value: "none", label: "Does not repeat" },
+  { value: "daily", label: "Every day" },
+  { value: "weekly", label: "Every week" },
+  { value: "monthly", label: "Every month" },
+] as const;
+
+export const TASK_STATUSES = [
+  { value: "todo", label: "To do" },
+  { value: "doing", label: "In progress" },
+  { value: "done", label: "Done" },
+] as const;
+
+/** Format a Date as YYYY-MM-DD in the local time zone. */
+export function dateValue(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function todayValue(): string {
+  return dateValue(new Date());
+}
+
+export function parseDateValue(value: string): Date | null {
+  const [y, m, d] = value.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+function addMonths(date: Date, months: number): Date {
+  const y = date.getFullYear();
+  const m = date.getMonth() + months;
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(date.getDate(), lastDay));
+}
+
+function stepDate(date: Date, recurrence: Exclude<Recurrence, "none">): Date {
+  if (recurrence === "daily") {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  }
+  if (recurrence === "weekly") {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7);
+  }
+  return addMonths(date, 1);
+}
+
+/** Next due date for a repeating task. Skips past dates so the new task is not overdue. */
+export function nextDueDate(dueDate: string, recurrence: Exclude<Recurrence, "none">): string {
+  const base = parseDateValue(dueDate);
+  if (!base) return dueDate;
+  const today = parseDateValue(todayValue())!;
+  let next = stepDate(base, recurrence);
+  let guard = 0;
+  while (next.getTime() <= today.getTime() && guard < 5000) {
+    next = stepDate(next, recurrence);
+    guard += 1;
+  }
+  return dateValue(next);
+}
+
+export function recurrenceLabel(value: Recurrence): string {
+  if (value === "daily") return "Daily";
+  if (value === "weekly") return "Weekly";
+  if (value === "monthly") return "Monthly";
+  return "";
+}

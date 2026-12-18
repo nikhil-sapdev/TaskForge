@@ -2,11 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
-import { Loader2, LocateFixed, MapPin, Plus, X } from "lucide-react";
+import { Loader2, LocateFixed, MapPin, Plus, Repeat, X } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { createTask, updateTask } from "@/lib/data";
-import { PRIORITIES, type Priority } from "@/lib/utils";
-import type { Subtask, Task, TaskLocation, TodoList, UserProfile } from "@/lib/types";
+import { PRIORITIES, RECURRENCES, type Priority } from "@/lib/utils";
+import type { Recurrence, Subtask, Task, TaskLocation, TodoList, UserProfile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,18 +36,21 @@ interface TaskDialogProps {
   list: TodoList;
   task: Task | null;
   profiles: Record<string, UserProfile>;
+  /** Prefilled due date when a new task is started from the calendar. */
+  defaultDueDate?: string | null;
 }
 
 function newSubtaskId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDialogProps) {
+export function TaskDialog({ open, onOpenChange, list, task, profiles, defaultDueDate }: TaskDialogProps) {
   const { user } = useAuth();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState<Priority>("medium");
+  const [recurrence, setRecurrence] = useState<Recurrence>("none");
   const [tags, setTags] = useState("");
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubtask, setNewSubtask] = useState("");
@@ -63,8 +66,9 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDia
     if (!open) return;
     setTitle(task?.title ?? "");
     setNotes(task?.notes ?? "");
-    setDueDate(task?.dueDate ?? "");
+    setDueDate(task?.dueDate ?? defaultDueDate ?? "");
     setPriority(task?.priority ?? "medium");
+    setRecurrence(task?.recurrence ?? "none");
     setTags(task?.tags?.join(", ") ?? "");
     setSubtasks(task?.subtasks ? task.subtasks.map((s) => ({ ...s })) : []);
     setNewSubtask("");
@@ -73,7 +77,7 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDia
     setShowMap(false);
     setLocationError("");
     setError("");
-  }, [open, task]);
+  }, [open, task, defaultDueDate]);
 
   const memberIds = Object.keys(list.members);
 
@@ -116,6 +120,10 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDia
       setError("Enter a task title.");
       return;
     }
+    if (recurrence !== "none" && !dueDate) {
+      setError("Set a due date for a repeating task.");
+      return;
+    }
     setError("");
     setSaving(true);
     const input = {
@@ -133,6 +141,8 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDia
         .filter((s) => s.title.length > 0),
       location,
       assignedTo: assignedTo === "none" ? null : assignedTo,
+      recurrence,
+      status: task?.status ?? "todo",
     };
     try {
       if (task) {
@@ -209,6 +219,29 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles }: TaskDia
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5">
+              <Repeat className="h-3.5 w-3.5" /> Repeat
+            </Label>
+            <Select value={recurrence} onValueChange={(v) => setRecurrence(v as Recurrence)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RECURRENCES.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {recurrence !== "none" && (
+              <p className="text-xs text-muted-foreground">
+                When you mark this task done, the next one is added with the next due date.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

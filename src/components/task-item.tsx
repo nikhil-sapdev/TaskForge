@@ -1,11 +1,11 @@
 "use client";
 
-import { CalendarDays, ListChecks, MapPin, Pencil, Trash2, User as UserIcon } from "lucide-react";
+import { CalendarDays, ListChecks, MapPin, Pencil, Repeat, Trash2, User as UserIcon } from "lucide-react";
 import type { Task, UserProfile } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { cn, formatDueDate, isOverdue } from "@/lib/utils";
+import { cn, formatDueDate, isOverdue, recurrenceLabel } from "@/lib/utils";
 
 interface TaskItemProps {
   task: Task;
@@ -82,6 +82,12 @@ export function TaskItem({ task, canEdit, profiles, onToggle, onEdit, onDelete }
               <CalendarDays className="h-3 w-3" />
               {formatDueDate(task.dueDate)}
               {overdue && " · Overdue"}
+            </Badge>
+          )}
+          {task.recurrence !== "none" && (
+            <Badge variant="outline" className="gap-1 font-normal">
+              <Repeat className="h-3 w-3" />
+              {recurrenceLabel(task.recurrence)}
             </Badge>
           )}
           {task.subtasks.length > 0 && (

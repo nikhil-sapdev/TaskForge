@@ -17,6 +17,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { nextDueDate } from "./utils";
 import type { ListRef, Role, Task, TaskInput, TodoList, UserProfile } from "./types";
 
 function listRefsCol(uid: string) {
@@ -77,6 +78,8 @@ export function subscribeTasks(
           tags: data.tags ?? [],
           subtasks: data.subtasks ?? [],
           done: Boolean(data.done),
+          status: data.status ?? (data.done ? "done" : "todo"),
+          recurrence: data.recurrence ?? "none",
           location: data.location ?? null,
           assignedTo: data.assignedTo ?? null,
           createdBy: data.createdBy ?? "",
@@ -280,3 +283,30 @@ export async function updateTask(
 export async function deleteTask(listId: string, taskId: string): Promise<void> {
   await deleteDoc(doc(db!, "lists", listId, "tasks", taskId));
 }
+
+/**
+ * Mark a task done or not done. Completing a repeating task creates the next
+ * task with the next due date. The new task keeps the same details and resets subtasks.
+ */
+export async function setTaskDone(
+  listId: string,
+  uid: string,
+  task: Task,
+  done: boolean
+): Promise<void> {
+  await updateTask(listId, task.id, { done, status: done ? "done" : "todo" });
+  if (!done || task.recurrence === "none" || !task.dueDate) return;
+  await createTask(listId, uid, {
+    title: task.title,
+    notes: task.notes,
+    dueDate: nextDueDate(task.dueDate, task.recurrence),
+    priority: task.priority,
+    tags: task.tags,
+    subtasks: task.subtasks.map((s) => ({ ...s, done: false })),
+    location: task.location,
+    assignedTo: task.assignedTo,
+    recurrence: task.recurrence,
+    status: "todo",
+  });
+}
+
