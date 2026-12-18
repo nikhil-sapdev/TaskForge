@@ -13,6 +13,8 @@ TaskForge — a feature-rich todo PWA with maps and multi-user task sharing.
 - Optional location on a task (pick on map or use current location)
 - Map tab per list with pins and "Tasks near me" (distance sorted, Leaflet + OpenStreetMap)
 - Share a list by email as viewer or editor; assign tasks to members; owner role management
+- Task comments: owners and editors can post, all list members can read; authors and the list owner can delete
+- Activity tab per list: live log of task, sharing and comment changes, newest first (last 60)
 - Realtime sync on lists, tasks and the home screen (Firestore `onSnapshot`)
 - PWA: manifest, icons, service worker with offline shell/fallback, install button
 - Offline data cache (Firestore persistent local cache) — reads work offline, writes sync when back online
@@ -77,6 +79,9 @@ A custom domain with the site at the root does not need `NEXT_PUBLIC_BASE_PATH`.
   - Lookup collection so the home screen needs one query for owned and shared lists.
 - `lists/{listId}`: `name`, `ownerId`, `members { userId: "viewer" | "editor" }`, `accentColor`
 - `lists/{listId}/tasks/{taskId}`: `title`, `notes`, `dueDate` (YYYY-MM-DD or null), `priority`, `tags`, `subtasks [{ id, title, done }]`, `done`, `status` (`todo` | `doing` | `done`), `recurrence` (`none` | `daily` | `weekly` | `monthly`), `location { lat, lng } | null`, `assignedTo` (uid or null), `createdBy`
+- `lists/{listId}/tasks/{taskId}/comments/{commentId}`: `text`, `authorId`, `authorName`, `createdAt`
+- `lists/{listId}/activities/{activityId}`: `type`, `actorId`, `actorName`, `taskId`, `taskTitle`, `detail`, `createdAt`
+  - The activity tab loads the last 60 records, newest first, and only while the tab is open.
 
 ## Security rules
 
@@ -87,13 +92,16 @@ See `firestore.rules`. In short:
 - Only the owner and editors can create, update or delete tasks and list details.
 - Only the owner can delete a list.
 - The owner must stay in the members map as an editor.
+- Comments are readable by list members. Only owners and editors can post or delete comments.
+- Activity records are readable by list members. Editors can add their own records; records cannot be changed or deleted after they are written.
 
 ## Free plan notes
 
 - Firestore Spark limits: 50K reads and 20K writes per day, 1 GiB stored.
 - The app uses listeners on the list doc, its tasks, and the user's listRefs only while a page is open.
+- Comments load only while the comments dialog is open. The activity listener runs only while the Activity tab is open and loads at most 60 records.
 - Map tiles load directly from OpenStreetMap, not through Firestore.
-- Push notifications, comments and activity log are "later" features and are not included.
+- Push notifications are still a "later" feature and need the Blaze plan with Cloud Functions.
 
 ## Scripts
 

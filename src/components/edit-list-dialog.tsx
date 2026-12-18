@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/components/providers/auth-provider";
 import { updateListDetails } from "@/lib/data";
-import { ACCENT_COLORS, cn } from "@/lib/utils";
+import { ACCENT_COLORS, cn, getActor } from "@/lib/utils";
 import type { TodoList } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ export function EditListDialog({
   onOpenChange: (open: boolean) => void;
   list: TodoList;
 }) {
+  const { user, profile } = useAuth();
   const [name, setName] = useState(list.name);
   const [accentColor, setAccentColor] = useState(list.accentColor);
   const [error, setError] = useState("");
@@ -45,10 +47,11 @@ export function EditListDialog({
       setError("Enter a name for the list.");
       return;
     }
+    if (!user) return;
     setSaving(true);
     setError("");
     try {
-      await updateListDetails(list, { name, accentColor });
+      await updateListDetails(list, getActor(user, profile), { name, accentColor });
       onOpenChange(false);
     } catch (err) {
       console.error(err);

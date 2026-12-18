@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Activity as ActivityIcon,
   ArrowLeft,
   CalendarDays,
   Columns3,
@@ -27,6 +28,8 @@ import { CalendarView } from "@/components/calendar-view";
 import { KanbanBoard } from "@/components/kanban-board";
 import { ShareDialog } from "@/components/share-dialog";
 import { EditListDialog } from "@/components/edit-list-dialog";
+import { ActivityFeed } from "@/components/activity-feed";
+import { TaskCommentsDialog } from "@/components/task-comments-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +53,7 @@ import {
   subscribeTasks,
   updateTask,
 } from "@/lib/data";
-import { ACCENT_COLORS, cn, initials } from "@/lib/utils";
+import { ACCENT_COLORS, TASK_STATUSES, cn, getActor, initials } from "@/lib/utils";
 import type { Task, TaskStatus, TodoList, UserProfile } from "@/lib/types";
 
 function accentHsl(value: string): string {
@@ -88,7 +91,7 @@ function ListView() {
   const searchParams = useSearchParams();
   const listId = searchParams.get("id") ?? "";
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [list, setList] = useState<TodoList | null | undefined>(undefined);
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -102,6 +105,7 @@ function ListView() {
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [newTaskDueDate, setNewTaskDueDate] = useState<string | null>(null);
+  const [commentTaskId, setCommentTaskId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -188,7 +192,7 @@ function ListView() {
     if (!list || !user) return;
     setActionError("");
     try {
-      await setTaskDone(list.id, user.uid, task, !task.done);
+      await setTaskDone(list.id, getActor(user, profile), task, !task.done);
     } catch (err) {
       console.error(err);
       setActionError("Could not update the task. Check your connection.");
@@ -199,10 +203,18 @@ function ListView() {
     if (!list || !user) return;
     setActionError("");
     try {
+      const actor = getActor(user, profile);
       if (status === "done" && !task.done) {
-        await setTaskDone(list.id, user.uid, task, true);
+        await setTaskDone(list.id, actor, task, true);
       } else {
-        await updateTask(list.id, task.id, { status, done: status === "done" });
+        const statusLabel = TASK_STATUSES.find((s) => s.value === status)?.label ?? status;
+        await updateTask(
+          list.id,
+          actor,
+          task,
+          { status, done: status === "done" },
+          { type: "task_moved", detail: `moved “${task.title}” to ${statusLabel}` }
+        );
       }
     } catch (err) {
       console.error(err);
@@ -211,11 +223,11 @@ function ListView() {
   }
 
   async function handleDeleteTask(task: Task) {
-    if (!list) return;
+    if (!list || !user) return;
     if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) return;
     setActionError("");
     try {
-      await deleteTask(list.id, task.id);
+      await deleteTask(list.id, getActor(user, profile), task);
     } catch (err) {
       console.error(err);
       setActionError("Could not delete the task. Check your connection.");
@@ -300,6 +312,8 @@ function ListView() {
   const memberIds = Object.keys(list.members);
   const accent = accentHsl(list.accentColor);
   const donePercent = counts.all > 0 ? Math.round((counts.done / counts.all) * 100) : 0;
+  // Read the live task so the title and permissions stay current while comments are open.
+  const commentTask = commentTaskId ? (tasks ?? []).find((t) => t.id === commentTaskId) ?? null : null;
 
   return (
     <div className="min-h-dvh bg-muted/30 pb-16">
@@ -425,6 +439,9 @@ function ListView() {
               <TabsTrigger value="map">
                 <MapIcon className="h-4 w-4" /> Map
               </TabsTrigger>
+              <TabsTrigger value="activity">
+                <ActivityIcon className="h-4 w-4" /> Activity
+              </TabsTrigger>
             </TabsList>
             {canEdit && (
               <Button onClick={() => openCreateTask()} className="sm:w-auto">
@@ -520,6 +537,7 @@ function ListView() {
                         onToggle={handleToggle}
                         onEdit={openEditTask}
                         onDelete={handleDeleteTask}
+                        onComments={(t) => setCommentTaskId(t.id)}
                       />
                     ))}
                   </ul>
@@ -562,6 +580,10 @@ function ListView() {
           <TabsContent value="map">
             <ListMap tasks={tasks ?? []} profiles={profiles} />
           </TabsContent>
+
+          <TabsContent value="activity">
+            <ActivityFeed listId={list.id} />
+          </TabsContent>
         </Tabs>
       </main>
 
@@ -576,6 +598,18 @@ function ListView() {
           task={editingTask}
           profiles={profiles}
           defaultDueDate={newTaskDueDate}
+        />
+      )}
+      {commentTask && (
+        <TaskCommentsDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setCommentTaskId(null);
+          }}
+          listId={list.id}
+          task={commentTask}
+          canEdit={canEdit}
+          canModerate={isOwner}
         />
       )}
       {canEdit && (

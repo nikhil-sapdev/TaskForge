@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ListChecks, MapPin, Pencil, Repeat, Trash2, User as UserIcon } from "lucide-react";
+import { CalendarDays, ListChecks, MapPin, MessageSquare, Pencil, Repeat, Trash2, User as UserIcon } from "lucide-react";
 import type { Task, UserProfile } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,10 @@ interface TaskItemProps {
   onToggle: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
+  onComments: (task: Task) => void;
 }
 
-export function TaskItem({ task, canEdit, profiles, onToggle, onEdit, onDelete }: TaskItemProps) {
+export function TaskItem({ task, canEdit, profiles, onToggle, onEdit, onDelete, onComments }: TaskItemProps) {
   const overdue = isOverdue(task.dueDate, task.done);
   const doneSubtasks = task.subtasks.filter((s) => s.done).length;
   const assignee = task.assignedTo ? profiles[task.assignedTo] : null;
@@ -133,28 +134,40 @@ export function TaskItem({ task, canEdit, profiles, onToggle, onEdit, onDelete }
         )}
       </div>
 
-      {canEdit && (
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Edit ${task.title}`}
-            onClick={() => onEdit(task)}
-            className="text-muted-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Delete ${task.title}`}
-            onClick={() => onDelete(task)}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Comments for ${task.title}`}
+          title="Comments"
+          onClick={() => onComments(task)}
+          className="text-muted-foreground"
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+        </Button>
+        {canEdit && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit ${task.title}`}
+              onClick={() => onEdit(task)}
+              className="text-muted-foreground"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${task.title}`}
+              onClick={() => onDelete(task)}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
+      </div>
     </li>
   );
 }

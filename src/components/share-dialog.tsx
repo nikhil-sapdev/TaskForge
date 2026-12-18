@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Loader2, Send, Trash2, UserPlus } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { removeListMember, shareListByEmail, updateMemberRole } from "@/lib/data";
-import { initials } from "@/lib/utils";
+import { getActor, initials } from "@/lib/utils";
 import type { Role, TodoList, UserProfile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +26,7 @@ interface ShareDialogProps {
 }
 
 export function ShareDialog({ open, onOpenChange, list, profiles }: ShareDialogProps) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("viewer");
   const [inviting, setInviting] = useState(false);
@@ -48,6 +48,7 @@ export function ShareDialog({ open, onOpenChange, list, profiles }: ShareDialogP
 
   async function handleInvite(event: FormEvent) {
     event.preventDefault();
+    if (!user) return;
     if (!email.trim()) {
       setError("Enter the email address of the person you want to invite.");
       return;
@@ -56,7 +57,7 @@ export function ShareDialog({ open, onOpenChange, list, profiles }: ShareDialogP
     setNotice("");
     setInviting(true);
     try {
-      const result = await shareListByEmail(list, email, role);
+      const result = await shareListByEmail(list, getActor(user, profile), email, role);
       setNotice(`${result.name} now has ${role === "editor" ? "edit" : "view"} access.`);
       setEmail("");
     } catch (err) {
@@ -67,11 +68,13 @@ export function ShareDialog({ open, onOpenChange, list, profiles }: ShareDialogP
   }
 
   async function handleRoleChange(memberId: string, nextRole: Role) {
+    if (!user) return;
     setBusyMember(memberId);
     setError("");
     setNotice("");
     try {
-      await updateMemberRole(list, memberId, nextRole);
+      const memberName = profiles[memberId]?.name || profiles[memberId]?.email || "Member";
+      await updateMemberRole(list, getActor(user, profile), memberId, memberName, nextRole);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not change the role.");
     } finally {
@@ -80,12 +83,13 @@ export function ShareDialog({ open, onOpenChange, list, profiles }: ShareDialogP
   }
 
   async function handleRemove(memberId: string, name: string) {
+    if (!user) return;
     if (!window.confirm(`Remove ${name} from this list?`)) return;
     setBusyMember(memberId);
     setError("");
     setNotice("");
     try {
-      await removeListMember(list, memberId);
+      await removeListMember(list, getActor(user, profile), memberId, name);
       setNotice(`${name} no longer has access.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove the member.");

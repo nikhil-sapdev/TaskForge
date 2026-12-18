@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { Recurrence } from "./types";
+import type { Actor, Recurrence } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -138,4 +138,42 @@ export function recurrenceLabel(value: Recurrence): string {
   if (value === "weekly") return "Weekly";
   if (value === "monthly") return "Monthly";
   return "";
+}
+
+/** Short local date label for activity and comments, with an ISO value for <time>. */
+export function formatLogTime(value: { toDate(): Date } | null | undefined): {
+  label: string;
+  iso: string;
+} {
+  if (!value) return { label: "Just now", iso: "" };
+  const date = value.toDate();
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayDiff = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86400000);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  let day: string;
+  if (dayDiff === 0) day = "Today";
+  else if (dayDiff === 1) day = "Yesterday";
+  else {
+    day = date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    });
+  }
+  return { label: `${day}, ${time}`, iso: date.toISOString() };
+}
+
+/** Build the actor record used by the activity log from the auth user and profile. */
+export function getActor(
+  user: { uid: string; displayName?: string | null; email?: string | null },
+  profile?: { name?: string | null } | null
+): Actor {
+  const name =
+    profile?.name?.trim() ||
+    user.displayName?.trim() ||
+    user.email?.split("@")[0]?.trim() ||
+    "Someone";
+  return { uid: user.uid, name: name.slice(0, 100) };
 }

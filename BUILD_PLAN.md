@@ -33,7 +33,7 @@ A fast, modern, customizable todo web app (PWA) with maps and multi-user task sh
 ## Later features
 - [ ] Push notifications for due dates and assignments (needs Blaze + Cloud Functions)
 - [x] Recurring tasks, calendar view, kanban board
-- [ ] Activity log, comments on tasks
+- [x] Activity log, comments on tasks
 - [ ] Mapbox upgrade if map style matters
 
 ## Data model (Firestore)
@@ -41,6 +41,8 @@ A fast, modern, customizable todo web app (PWA) with maps and multi-user task sh
 - `users/{userId}/listRefs/{listId}`: listId, name, ownerId, role, accentColor, updatedAt
 - `lists/{listId}`: name, ownerId, members { userId: "viewer" | "editor" }, accentColor
 - `lists/{listId}/tasks/{taskId}`: title, notes, dueDate, priority, tags, subtasks, done, status ("todo" | "doing" | "done"), recurrence ("none" | "daily" | "weekly" | "monthly"), location { lat, lng }, assignedTo
+- `lists/{listId}/tasks/{taskId}/comments/{commentId}`: text, authorId, authorName, createdAt
+- `lists/{listId}/activities/{activityId}`: type, actorId, actorName, taskId, taskTitle, detail, createdAt (newest first, last 60 loaded)
 - Keep member IDs on the list document so security rules can check access without extra reads
 - Add a lookup collection for "lists shared with me" so the home screen needs one query
 
@@ -58,6 +60,7 @@ A fast, modern, customizable todo web app (PWA) with maps and multi-user task sh
     - Site is live at https://nikhil-sapdev.github.io/TaskForge/
     - Next: connect a custom domain (optional)
 11. Later features: recurring tasks, calendar view, kanban board — done
+12. Activity log and task comments — done
 
 ## Rules for the build
 - Ship each step working before starting the next

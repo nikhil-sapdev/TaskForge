@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { createList } from "@/lib/data";
-import { ACCENT_COLORS, cn } from "@/lib/utils";
+import { ACCENT_COLORS, cn, getActor } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,7 +26,7 @@ export function CreateListDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { accent } = useTheme();
   const router = useRouter();
   const [name, setName] = useState("");
@@ -44,7 +44,7 @@ export function CreateListDialog({
     setError("");
     setSubmitting(true);
     try {
-      const id = await createList(user.uid, name, accentColor);
+      const id = await createList(user.uid, getActor(user, profile).name, name, accentColor);
       setName("");
       onOpenChange(false);
       router.push(`/lists?id=${id}`);

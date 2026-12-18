@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { Loader2, LocateFixed, MapPin, Plus, Repeat, X } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { createTask, updateTask } from "@/lib/data";
-import { PRIORITIES, RECURRENCES, type Priority } from "@/lib/utils";
+import { PRIORITIES, RECURRENCES, getActor, type Priority } from "@/lib/utils";
 import type { Recurrence, Subtask, Task, TaskLocation, TodoList, UserProfile } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,7 +45,7 @@ function newSubtaskId() {
 }
 
 export function TaskDialog({ open, onOpenChange, list, task, profiles, defaultDueDate }: TaskDialogProps) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -145,10 +145,14 @@ export function TaskDialog({ open, onOpenChange, list, task, profiles, defaultDu
       status: task?.status ?? "todo",
     };
     try {
+      const actor = getActor(user, profile);
       if (task) {
-        await updateTask(list.id, task.id, input);
+        await updateTask(list.id, actor, task, input, {
+          type: "task_updated",
+          detail: `updated task “${input.title}”`,
+        });
       } else {
-        await createTask(list.id, user.uid, input);
+        await createTask(list.id, actor, input);
       }
       onOpenChange(false);
     } catch (err) {

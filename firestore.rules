@@ -49,9 +49,49 @@ service cloud.firestore {
 
       allow delete: if signedIn() && resource.data.ownerId == uid();
 
+      // Activity log: members can read. Editors can add one short record for their own action.
+      // Records never change after they are written.
+      match /activities/{activityId} {
+        allow read: if isListMember(listId);
+        allow create: if canEditList(listId)
+          && request.resource.data.actorId == uid()
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly([
+            'type', 'actorId', 'actorName', 'taskId', 'taskTitle', 'detail', 'createdAt'
+          ])
+          && request.resource.data.type in [
+            'list_created', 'list_updated', 'member_added', 'member_role_changed',
+            'member_removed', 'task_created', 'task_updated', 'task_moved',
+            'task_completed', 'task_reopened', 'task_deleted', 'task_commented'
+          ]
+          && request.resource.data.actorName is string
+          && request.resource.data.actorName.size() <= 100
+          && request.resource.data.detail is string
+          && request.resource.data.detail.size() <= 300
+          && (request.resource.data.taskId == null || request.resource.data.taskId is string)
+          && (request.resource.data.taskTitle == null || request.resource.data.taskTitle is string);
+        allow update, delete: if false;
+      }
+
       match /tasks/{taskId} {
         allow read: if isListMember(listId);
         allow create, update, delete: if canEditList(listId);
+
+        // Task comments: members can read. Editors can post and remove comments.
+        match /comments/{commentId} {
+          allow read: if isListMember(listId);
+          allow create: if canEditList(listId)
+            && request.resource.data.authorId == uid()
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.keys().hasOnly(['text', 'authorId', 'authorName', 'createdAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 1000
+            && request.resource.data.authorName is string
+            && request.resource.data.authorName.size() <= 100;
+          allow delete: if canEditList(listId);
+          allow update: if false;
+        }
       }
     }
   }
