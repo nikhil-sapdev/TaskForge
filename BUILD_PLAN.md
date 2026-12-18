@@ -39,7 +39,7 @@ A fast, modern, customizable todo web app (PWA) with maps and multi-user task sh
 ## Data model (Firestore)
 - users/{userId}: name, email, photoURL
 - lists/{listId}: name, ownerId, members { userId: "viewer" | "editor" }, accentColor
-- lists/{listId}/tasks/{taskId}: title, notes, dueDate, priority, tags, subtasks, done, location { lat, lng }, assignedTo
+- lists/{listId}/tasks/{taskId}: title, notes, dueDate, priority, tags, subtasks [{ id, title, done }], done, location { lat, lng }, assignedTo
 - Keep member IDs on the list document so security rules can check access without extra reads
 - Add a lookup collection for "lists shared with me" so the home screen needs one query
 
